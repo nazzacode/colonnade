@@ -553,5 +553,25 @@ local function col_leaving(w) leaving[tostring(w.stable_id)] = w.workspace.id en
 -- columns on ws id (0 if none tracked) → zoom scales its horizontal step so each gap moves at the outer rate
 local function col_count(id) return #(colstate[id] or {}) end
 
+-- a maximised (or fullscreen) tab closes → Hyprland maximises the next tab of its group, so the columns beside it stay
+-- hidden, and focus cannot reach them. Give the columns back. Nothing beside it → leave it maximised
+hl.on("window.close", function(w)
+  local g = w and w.group
+  if not g or not w.workspace or (w.fullscreen or 0) == 0 then return end
+  local tabs, beside_it = {}, false
+  for _, m in ipairs(g.members or {}) do tabs[m.address] = true end
+  for _, o in ipairs(hl.get_workspace_windows(w.workspace.id)) do beside_it = beside_it or not (tabs[o.address] or o.floating) end
+  if not beside_it then return end
+  tabs[w.address] = nil
+  hl.timer(function() -- Hyprland hands it on after this event
+    for a in pairs(tabs) do
+      local o = hl.get_window("address:" .. a)
+      if o and (o.fullscreen or 0) ~= 0 then
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set", window = "address:" .. a }))
+      end
+    end
+  end, { timeout = 1, type = "oneshot" })
+end)
+
 return { move = col_move, leaving = col_leaving, ncols = col_count }
 end

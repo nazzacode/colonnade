@@ -214,5 +214,20 @@ do
   msg("equalize"); msg(("resize @%d 100 0 8"):format(s.stable_id))
   check("resize by window id", "700:S(600) | 500:U(600)")
 end
+-- a maximised tab closes: the columns beside it come back; alone on the workspace, the next tab stays maximised
+do
+  local fresh = function() for n in pairs(wins) do wins[n] = nil end; m.set_targets({}); return m.tab_open("T1"), m.tab_open("T2") end
+  local is = function(label, got, want)
+    if got ~= want then fails = fails + 1 end
+    print((got == want and "ok   " or "FAIL ") .. label .. (got == want and "" or (" · want " .. want .. " got " .. tostring(got))))
+  end
+  local _, t2 = fresh()
+  t2.fullscreen = 1
+  is("maximised tab closes, nothing beside it → next tab maximised", m.close_tab(t2).fullscreen, 1)
+  _, t2 = fresh()
+  local t3 = m.tab_open("T3")
+  move(t3, "right"); activate(t2); t2.fullscreen = 1
+  is("maximised tab closes beside a column → column back", m.close_tab(t2).fullscreen, 0)
+end
 os.execute("rm -rf '" .. m.state .. "'")
 os.exit(fails == 0 and 0 or 1)

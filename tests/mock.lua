@@ -5,7 +5,7 @@
 return function(dir, area, gaps)
 package.path = dir .. "/?.lua;" .. package.path
 local A = area or { x = 0, y = 0, w = 1200, h = 600 }
-local wins, targets, cursor, provider, timers = {}, {}, { x = 0, y = 0 }, nil, {}
+local wins, targets, cursor, provider, timers, handlers = {}, {}, { x = 0, y = 0 }, nil, {}, {}
 local function recalc()
   for i, t in ipairs(targets) do t.index = i end
   provider.recalculate({ area = A, targets = targets })
@@ -39,6 +39,7 @@ hl = {
   get_window = function(q) for _, w in pairs(wins) do if "address:" .. w.address == q then return w end end end,
   dispatch = function(f) return f() end,
   timer = function(f) timers[#timers + 1] = f end,
+  on = function(event, f) handlers[event] = f end,
 }
 local function ungroup(w) -- group->remove(w), or a lone window's target goes
   local t, i = target_of(w)
@@ -60,6 +61,7 @@ local function mk_group(w) w.group = { members = { w }, size = 1, add = group_ad
 hl.dsp = {
   layout = function(m) return function() return msg(m) end end,
   window = {
+    fullscreen_state = function(o) return function() hl.get_window(o.window).fullscreen = o.internal end end,
     move = function(o)
       return function()
         local w = hl.get_active_window()
@@ -172,6 +174,16 @@ return {
   cursor = function(x, y) cursor = { x = x, y = y } end,
   leaving = function(w) colonnade.leaving(w) end,
   close = function(w) local _, i = target_of(w); wins[w.name] = nil; if i then table.remove(targets, i) end; recalc() end,
+  close_tab = function(w) -- real 0.56: the event, then the next tab takes over focus and "maximised", then timers
+    local g, fs = w.group, w.fullscreen
+    handlers["window.close"](w)
+    ungroup(w); wins[w.name] = nil; recalc()
+    local n = g.members[1]
+    if n then activate(n); n.fullscreen = fs end
+    local ts = timers; timers = {}
+    for _, f in ipairs(ts) do f() end
+    return n
+  end,
   id = function() nid = nid + 1; return nid end, state = STATE,
 }
 end
