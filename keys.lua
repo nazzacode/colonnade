@@ -12,7 +12,7 @@ return function(A, mod)
 
   for dir, keys in pairs({ left = { "h", "left" }, down = { "j", "down" }, up = { "k", "up" }, right = { "l", "right" } }) do
     for _, k in ipairs(keys) do
-      bind(k, dsp.focus({ direction = dir }), "focus " .. dir .. ", tabs first")
+      bind(k, A.focus(dir), "focus " .. dir .. ", tabs first")
       bind("SHIFT + " .. k, A.move(dir), "move " .. dir)
       bind("CTRL + " .. k, A.msg("swap " .. dir:sub(1, 1), dsp.window.swap({ direction = dir })), "swap " .. dir)
     end

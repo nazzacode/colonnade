@@ -24,7 +24,7 @@ M.setup = function(o)
   end
   local tabs = part("tabs")(layout, here, o)
   local A = {
-    layout = layout, move = tabs.move, send = tabs.send, cycle = tabs.cycle, tab_all = tabs.tab_all,
+    layout = layout, focus = tabs.focus, move = tabs.move, send = tabs.send, cycle = tabs.cycle, tab_all = tabs.tab_all,
     mouse = part("mouse")(here),
   }
   -- layout message ("swap l", "preset w", "nudge r 40", "mirror" …); `alt` runs on other layouts and floating windows

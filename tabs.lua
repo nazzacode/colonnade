@@ -1,6 +1,6 @@
 -- tabs.lua · tabs first: a new window opens as a tab on the focused one, so nothing on screen moves.
 -- Every tiled window is a native Hyprland group (one tab = no bar), which gives auto_group something to join.
--- → { move(dir), send(to), cycle(step), tab_all } · each returns a function to bind
+-- → { focus(dir), move(dir), send(to), cycle(step), tab_all } · each returns a function to bind
 return function(layout, here, o)
   local dsp = hl.dsp
   local sel = function(w) return "address:" .. w.address end
@@ -32,16 +32,48 @@ return function(layout, here, o)
 
   local A = {}
 
+  -- tile next to w in a direction, sharing an edge range with it: nearest, then the most overlap. Hidden tabs share w's box → skipped
+  local AXIS = { left = { "x", "y", -1 }, right = { "x", "y", 1 }, up = { "y", "x", -1 }, down = { "y", "x", 1 } }
+  local function beside(w, dir)
+    local a, b, sign = table.unpack(AXIS[dir])
+    local best, bd, bo
+    for _, x in ipairs(hl.get_workspace_windows(w.workspace.id)) do
+      if x.address ~= w.address and not x.floating and not x.hidden then
+        local d = (x.at[a] - w.at[a]) * sign
+        local over = math.min(w.at[b] + w.size[b], x.at[b] + x.size[b]) - math.max(w.at[b], x.at[b])
+        if d > 0 and over > 0 and (not best or d < bd or (d == bd and over > bo)) then best, bd, bo = x, d, over end
+      end
+    end
+    return best
+  end
+  local index = function(w) for n, m in ipairs(w.group and w.group.members or {}) do if m.address == w.address then return n end end end
+
+  -- left / right walk the tabs first, then the next column; nothing there → Hyprland's own (next monitor). Not the native
+  -- focus throughout: it only sees tiles ≤ 2 px apart, and the gaps here can be wider
+  A.focus = function(dir)
+    local plain = dsp.focus({ direction = dir })
+    return function()
+      local w = hl.get_active_window()
+      if not w or w.floating or (w.fullscreen or 0) ~= 0 or not here(w.workspace) then return hl.dispatch(plain) end
+      local i = (dir == "left" or dir == "right") and size(w) > 1 and index(w)
+      if i and i ~= (dir == "left" and 1 or size(w)) then return hl.dispatch(dir == "left" and dsp.group.prev() or dsp.group.next()) end
+      local to = beside(w, dir)
+      hl.dispatch(to and dsp.focus({ window = sel(to) }) or plain)
+    end
+  end
+
   -- colonnade: layout.move (sideways = tabs, up / down = split). Other layouts: reorder the tab, leave from the edge tab
   A.move = function(dir)
     local plain = dsp.window.move({ direction = dir, group_aware = true })
     return function()
       local w = hl.get_active_window()
       if not w then return end
-      if here(w.workspace) and not w.floating then return layout.move(w, dir) end
+      if here(w.workspace) and not w.floating then
+        layout.move(w, dir)
+        return tabify(live(w)) -- popped out: a group of its own, so the next window opens as its tab
+      end
       if size(w) < 2 or dir == "up" or dir == "down" then return hl.dispatch(plain) end
-      local i
-      for n, m in ipairs(w.group.members) do if m.address == w.address then i = n end end
+      local i = index(w)
       if not i or i == (dir == "left" and 1 or size(w)) then return hl.dispatch(plain) end
       hl.dispatch(dsp.group.move_window({ forward = dir == "right" }))
     end
