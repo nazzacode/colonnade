@@ -2,8 +2,7 @@
 
 Columns and tabs for Hyprland: a new window opens as a tab, and the columns always fit the screen.
 
-<!-- demo: a 15 s GIF goes here -->
-![Two columns, the left one with three tabs](docs/img/desktop.jpg)
+![Three windows open as tabs; one moves out into a column, is resized, goes back into the tabs; a drawer with a music player slides in](docs/demo.webp)
 
 Opening a window never resizes the others. You move a tab out when you want two things side by side.
 
