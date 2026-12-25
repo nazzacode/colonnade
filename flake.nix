@@ -51,9 +51,12 @@
         config = pkgs.runCommand "colonnade-verify-config" { nativeBuildInputs = [ pkgs.hyprland ]; } ''
           export HOME=$PWD XDG_RUNTIME_DIR=$PWD; mkdir -p .config/hypr
           ln -s ${self} .config/hypr/colonnade
-          cp ${pkgs.hyprland}/share/hypr/hyprland.lua .config/hypr/hyprland.lua && chmod u+w .config/hypr/hyprland.lua
-          echo 'require("colonnade").setup({ keys = "SUPER", drawers = true })' >> .config/hypr/hyprland.lua
-          Hyprland --verify-config | tee log; grep -q "config ok" log && touch $out
+          # on the stock config, and on an empty one: nothing may lean on what the stock config defines
+          for base in ${pkgs.hyprland}/share/hypr/hyprland.lua /dev/null; do
+            { cat $base; echo 'require("colonnade").setup({ keys = "SUPER", drawers = true })'; } > .config/hypr/hyprland.lua
+            Hyprland --verify-config | tee log; grep -q "config ok" log
+          done
+          touch $out
         '';
       });
     };

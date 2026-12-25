@@ -435,7 +435,8 @@ return function(ctx)
     hl.timer(function() for _, o in ipairs(heads("scratch")) do tidy(o) end end, { timeout = 1, type = "oneshot" }) -- last-but-one tab closed
   end)
   -- the layer itself only fades: the windows do the moving
-  hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 0.8, bezier = "easeOutQuint", style = "fade" })
+  hl.curve("colonnade", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
+  hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 0.8, bezier = "colonnade", style = "fade" })
 
   A.is_scratch = function(w) return is_scratch(w.workspace) end
   A.debug = { cshape = cshape, away = away, put = put, home = home, place = place, send = send, pop = pop, bar = bar, slot = slot, restore = restore }
