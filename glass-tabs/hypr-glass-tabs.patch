@@ -1,0 +1,415 @@
+Changes to hypr-glass-tabs (https://github.com/EwhenJoo/hypr-glass-tabs, MIT, (c) 2026 EwhenJoo) at 93a842d:
+one tile per tab, app logos and title rules from Lua, centred titles with a fade, no bar for a single tab. Same licence.
+
+diff --git a/Makefile b/Makefile
+index 9d5d2fb..a36d254 100644
+--- a/Makefile
++++ b/Makefile
+@@ -2,12 +2,12 @@ CXX ?= g++
+ HYPRLAND_INCLUDE ?= /usr/include/hyprland
+ CONFIG_HOME := $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)
+ INSTALL_DIR ?= $(CONFIG_HOME)/hypr/glass-tabs
+-PKGS = pangocairo pixman-1 libdrm hyprutils hyprgraphics hyprcursor aquamarine hyprlang wayland-server xkbcommon libinput lua egl glesv2 libeis-1.0
++PKGS = pangocairo librsvg-2.0 pixman-1 libdrm hyprutils hyprgraphics hyprcursor aquamarine hyprlang wayland-server xkbcommon libinput lua egl glesv2 libeis-1.0
+ CPPFLAGS += -I$(HYPRLAND_INCLUDE) -I$(HYPRLAND_INCLUDE)/src -I$(HYPRLAND_INCLUDE)/protocols $(shell pkg-config --cflags $(PKGS))
+ CXXFLAGS += -std=c++23 -O2 -Wall -Wextra -Wno-unused-parameter -fPIC -fno-gnu-unique
+ LDLIBS += $(shell pkg-config --libs $(PKGS))
+ SOURCES = src/main.cpp src/Gaussian.cpp
+-HEADERS = src/Gaussian.hpp src/TabGeometry.hpp src/TabAnimation.hpp
++HEADERS = src/Gaussian.hpp src/TabGeometry.hpp src/TabAnimation.hpp src/TabLabel.hpp
+ 
+ all: build/glass-tabs.so
+ 
+diff --git a/src/TabLabel.hpp b/src/TabLabel.hpp
+new file mode 100644
+index 0000000..1cd11e6
+--- /dev/null
++++ b/src/TabLabel.hpp
+@@ -0,0 +1,156 @@
++#pragma once
++// tab label = monochrome app logo + title. Pure cairo/pango/rsvg (no Hyprland) so tests/label-render.cpp
++// can draw it offscreen. Rules arrive from Lua (glass_tabs.icons ← icons.lua): first rule whose
++// class/title substrings match wins; icon = <dir>/<slug>.svg from the first dir that has it, painted as a mask in
++// the title colour, so any SVG comes out monochrome. No rule or no file → slug guessed from the class → glyph.
++#include <algorithm>
++#include <cctype>
++#include <cmath>
++#include <memory>
++#include <string>
++#include <string_view>
++#include <unordered_map>
++#include <vector>
++#include <unistd.h>
++#include <librsvg/rsvg.h>
++#include <pango/pangocairo.h>
++#include <lua.hpp>
++
++namespace GlassTabs {
++
++using Svg=std::shared_ptr<RsvgHandle>;
++struct IconRule { std::string cls,title,icon,glyph; std::vector<std::string> strip; };
++struct Icons {
++    std::vector<IconRule> rules;
++    std::vector<std::string> dirs;
++    std::string glyph="\U000F0614"; // nf-md-application: nothing matched
++    double size=.9,gap=.45,alpha=1; // × font px
++    unsigned generation=0;
++    std::unordered_map<std::string,Svg> cache; // slug → handle, null = absent (misses cached too)
++};
++inline Icons icons;
++struct TabLabel { Svg svg; std::string glyph,title; };
++
++inline std::string lower(std::string s) {
++    std::ranges::transform(s,s.begin(),[](unsigned char c){ return std::tolower(c); });
++    return s;
++}
++inline std::string alnum(std::string_view s) {
++    std::string out;
++    for (char c:s) if (std::isalnum(static_cast<unsigned char>(c))) out+=c;
++    return out;
++}
++
++inline Svg findSvg(const std::string& slug) {
++    if (slug.empty()) return {};
++    if (const auto it=icons.cache.find(slug); it!=icons.cache.end()) return it->second;
++    Svg svg;
++    for (const auto& dir:icons.dirs) {
++        const auto path=slug.front()=='/' ? slug : dir+"/"+slug+".svg";
++        if (access(path.c_str(),R_OK)) continue;
++        if (auto h=rsvg_handle_new_from_file(path.c_str(),nullptr)) { svg=Svg(h,g_object_unref); break; }
++    }
++    return icons.cache[slug]=svg;
++}
++
++// "vivaldi-web.whatsapp.com__-Default" → whatsapp (Chromium --app: <browser>-<host>_<path>), then the whole
++// class, then each dotted segment from the end: "com.mitchellh.ghostty" → ghostty, "app.zen_browser.zen" → zenbrowser
++inline std::vector<std::string> guessSlugs(std::string_view cls) {
++    std::vector<std::string> out;
++    if (const auto dash=cls.find('-'); dash!=std::string_view::npos) {
++        const auto host=cls.substr(dash+1,cls.find('_',dash)-dash-1);
++        const auto tld=host.rfind('.');
++        if (tld!=std::string_view::npos && tld>0) out.push_back(alnum(host.substr(host.rfind('.',tld-1)+1,tld-host.rfind('.',tld-1)-1)));
++    }
++    out.push_back(alnum(cls));
++    for (auto end=cls.size();;) {
++        const auto dot=cls.rfind('.',end-1);
++        out.push_back(alnum(cls.substr(dot==std::string_view::npos?0:dot+1,end-(dot==std::string_view::npos?0:dot+1))));
++        if (dot==std::string_view::npos || dot==0) break;
++        end=dot;
++    }
++    return out;
++}
++
++inline TabLabel resolveLabel(const std::string& windowClass,const std::string& title) {
++    const auto cls=lower(windowClass);
++    TabLabel label{{},{},title};
++    const auto rule=std::ranges::find_if(icons.rules,[&](const IconRule& r){
++        return (r.cls.empty() || cls.contains(r.cls)) && (r.title.empty() || title.contains(r.title));
++    });
++    if (rule!=icons.rules.end()) {
++        for (const auto& suffix:rule->strip)
++            if (label.title.size()>suffix.size() && label.title.ends_with(suffix)) { label.title.resize(label.title.size()-suffix.size()); break; }
++        label.svg=findSvg(rule->icon);
++        if (!label.svg) label.glyph=rule->glyph;
++    }
++    if (!label.svg && label.glyph.empty())
++        for (const auto& slug:guessSlugs(cls)) if ((label.svg=findSvg(slug))) break;
++    if (!label.svg && label.glyph.empty()) label.glyph=icons.glyph;
++    return label;
++}
++
++// Draws logo + title in grey c at alpha a: centred if it fits in [x+pad, x+w-pad], else left at x+pad (caller fades).
++inline void drawLabel(cairo_t* cr,PangoLayout* layout,const TabLabel& label,double x,double w,double height,double pad,double c,double a) {
++    const auto text=label.glyph.empty() ? label.title : label.glyph+"  "+label.title;
++    pango_layout_set_text(layout,text.c_str(),-1);
++    int tw,th; pango_layout_get_pixel_size(layout,&tw,&th);
++    const double font=pango_font_description_get_size(pango_layout_get_font_description(layout))/double(PANGO_SCALE);
++    const double size=label.svg ? std::round(font*icons.size) : 0,gap=label.svg ? std::round(font*icons.gap) : 0;
++    const double total=size+gap+tw;
++    double left=total<=w-2*pad ? x+(w-total)/2 : x+pad;
++    if (label.svg) {
++        const RsvgRectangle box{left,std::round((height-size)/2),size,size};
++        cairo_push_group(cr);
++        rsvg_handle_render_document(label.svg.get(),cr,&box,nullptr);
++        auto logo=cairo_pop_group(cr);
++        cairo_set_source_rgba(cr,c,c,c,a*icons.alpha);
++        cairo_mask(cr,logo);
++        cairo_pattern_destroy(logo);
++        left+=size+gap;
++    }
++    cairo_set_source_rgba(cr,c,c,c,a);
++    cairo_move_to(cr,left,(height-th)/2);
++    pango_cairo_show_layout(cr,layout);
++}
++
++
++// glass_tabs.icons{dirs={...},rules={{class=,title=,icon=,glyph=,strip=str|{...}},...},glyph=,size=,gap=,alpha=}
++inline std::string luaString(lua_State* L,int table,const char* key) {
++    lua_getfield(L,table,key);
++    std::string value=lua_type(L,-1)==LUA_TSTRING ? lua_tostring(L,-1) : "";
++    lua_pop(L,1); return value;
++}
++inline std::vector<std::string> luaStrings(lua_State* L,int table,const char* key) {
++    std::vector<std::string> out;
++    lua_getfield(L,table,key);
++    if (lua_type(L,-1)==LUA_TSTRING) out.push_back(lua_tostring(L,-1));
++    else if (lua_istable(L,-1)) {
++        for (lua_Integer i=1;lua_geti(L,-1,i)==LUA_TSTRING;++i) { out.push_back(lua_tostring(L,-1)); lua_pop(L,1); }
++        lua_pop(L,1); // the non-string that ended the list
++    }
++    lua_pop(L,1); return out;
++}
++inline void loadIcons(lua_State* L,int arg) {
++    luaL_checktype(L,arg,LUA_TTABLE);
++    icons.cache.clear(); icons.rules.clear();
++    icons.dirs=luaStrings(L,arg,"dirs");
++    if (auto glyph=luaString(L,arg,"glyph"); !glyph.empty()) icons.glyph=glyph;
++    for (const auto& [key,value]:std::initializer_list<std::pair<const char*,double*>>{{"size",&icons.size},{"gap",&icons.gap},{"alpha",&icons.alpha}}) {
++        lua_getfield(L,arg,key);
++        if (lua_isnumber(L,-1)) *value=lua_tonumber(L,-1);
++        lua_pop(L,1);
++    }
++    lua_getfield(L,arg,"rules");
++    if (lua_istable(L,-1))
++        for (lua_Integer i=1;lua_geti(L,-1,i)==LUA_TTABLE;++i) {
++            const int rule=lua_gettop(L);
++            icons.rules.push_back({lower(luaString(L,rule,"class")),luaString(L,rule,"title"),
++                luaString(L,rule,"icon"),luaString(L,rule,"glyph"),luaStrings(L,rule,"strip")});
++            lua_pop(L,1);
++        }
++    lua_pop(L,2); // the non-table that ended the list + rules
++    ++icons.generation;
++}
++
++}
+diff --git a/src/main.cpp b/src/main.cpp
+index 0a2a71e..5442ead 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -15,9 +15,11 @@
+ #include <hyprland/src/protocols/core/DataDevice.hpp>
+ #include "TabGeometry.hpp"
+ #include "TabAnimation.hpp"
++#include "TabLabel.hpp"
+ #include <chrono>
+ #include <pango/pangocairo.h>
+ #include <lua.hpp>
++#include <algorithm>
+ #include <cmath>
+ #include <stdexcept>
+ #include <unordered_map>
+@@ -30,13 +32,15 @@ CHyprSignalListener openListener, closeListener, frameListener, motionListener,
+ struct GroupMotion {
+     WP<Desktop::View::CGroup> group;
+     GlassTabs::TabAnimation animation;
+-    std::unordered_map<GlassTabs::TabId,std::string> titles;
++    std::unordered_map<GlassTabs::TabId,GlassTabs::TabLabel> titles;
+ };
+ std::vector<GroupMotion> groupMotions;
+ double animationTime() {
+     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+ }
+ GlassTabs::TabId tabId(PHLWINDOW w) { return reinterpret_cast<uintptr_t>(w.get()); }
++// tab label = monochrome app logo + title minus the app-name suffix (TabLabel.hpp)
++GlassTabs::TabLabel tabLabel(PHLWINDOW w) { return GlassTabs::resolveLabel(w->m_class,w->m_title); }
+ std::vector<GlassTabs::TabId> memberIds(PHLWINDOW w) {
+     std::vector<GlassTabs::TabId> ids;
+     if (w && w->m_group)
+@@ -85,7 +89,7 @@ void beginCloseAnimation(PHLWINDOW w) {
+         motion=&groupMotions.back();
+     }
+     for (const auto& member:w->m_group->windows())
+-        if (member) motion->titles[tabId(member.lock())]=member->m_title;
++        if (member) motion->titles[tabId(member.lock())]=tabLabel(member.lock());
+     motion->animation.close(memberIds(w),tabId(w),animationTime());
+     g_pHyprRenderer->damageBox(barBox(w->m_group->current()));
+ }
+@@ -106,7 +110,7 @@ Hover hitTab(const Vector2D& point) {
+     auto hit=Desktop::viewState()->hitTest();
+     auto owner=hit.windowAt(point,Desktop::View::ALLOW_FLOATING |
+         Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS);
+-    if (!owner || !owner->visible() || !owner->m_group || owner->hasPopupAt(point)) return {};
++    if (!owner || !owner->visible() || !owner->m_group || owner->m_group->size()<2 || owner->hasPopupAt(point)) return {};
+     auto monitor=owner->m_monitor.lock();
+     if (!monitor) return {};
+     Vector2D local;
+@@ -237,17 +241,17 @@ class GlassDecoration : public IHyprWindowDecoration {
+     void onPositioningReply(const SDecorationPositioningReply&) override {}
+     void draw(PHLMONITOR monitor,float const& alpha) override {
+         auto w=window.lock();
+-        if (!w || !w->m_group || !w->visible() || w->m_group->current()!=w) return;
++        if (!w || !w->m_group || !w->visible() || w->m_group->current()!=w || w->m_group->size()<2) return;
+         auto box=barBox(w);
+         if (box.w<16 || box.h<8) return;
+         box.translate(-monitor->m_position).scale(monitor->m_scale).round();
+         const auto slots=tabSlots(w);
+         const int hoverIndex=hovered.owner==w ? hovered.index : -1;
+         const bool closeHot=hoverIndex>=0 && hovered.close;
+-        std::string key=std::format("{}:{}:{}:{}:{}:{}:{}",box.w,box.h,monitor->m_scale,light,w->m_group->getCurrentIdx(),hoverIndex,closeHot);
++        std::string key=std::format("{}:{}:{}:{}:{}:{}:{}:{}",box.w,box.h,monitor->m_scale,light,GlassTabs::icons.generation,w->m_group->getCurrentIdx(),hoverIndex,closeHot);
+         for (const auto& member:w->m_group->windows()) {
+             if (!member) return;
+-            key+=std::format("{}:{}",member->m_title.size(),member->m_title);
++            key+=std::format("{}:{}:{}",member->m_title.size(),member->m_title,member->m_class);
+         }
+         for (const auto& slot:slots)
+             key+=std::format("/{}:{:.7f}:{:.7f}:{:.7f}",slot.id,slot.x,slot.width,slot.opacity);
+@@ -277,37 +281,37 @@ class GlassDecoration : public IHyprWindowDecoration {
+         cairo_scale(cr,scale,scale);
+         const double width=pxWidth/scale,height=pxHeight/scale;
+         rounded(cr,0,0,width,height,10); cairo_clip(cr);
+-        cairo_set_source_rgba(cr,light?.949:.212,light?.949:.212,light?.949:.227,.38); cairo_paint(cr);
+         const auto activeId=tabId(w->m_group->current());
+         const auto hoverId=hoverIndex>=0 ? tabId(w->m_group->fromIndex(hoverIndex)) : 0;
+         const auto ids=memberIds(w);
+         const auto motion=motionFor(w);
+-        auto font=pango_font_description_from_string("sans-serif 12");
+-        pango_font_description_set_absolute_size(font,12*PANGO_SCALE);
++        // Inter = DMS bar text; Propo fallback gives icon glyphs true widths
++        auto font=pango_font_description_from_string("Inter, JetBrainsMono Nerd Font Propo 13");
++        pango_font_description_set_absolute_size(font,13*PANGO_SCALE);
+         auto layout=pango_cairo_create_layout(cr);
+-        pango_layout_set_ellipsize(layout,PANGO_ELLIPSIZE_END);
++        pango_layout_set_ellipsize(layout,PANGO_ELLIPSIZE_NONE);
+         pango_layout_set_single_paragraph_mode(layout,TRUE);
+         for (const auto& slot:slots) {
+             const CBox tab{slot.x*width,0,slot.width*width,height};
+             if (tab.w<.1 || slot.opacity<.001) continue;
+             const bool selected=slot.id==activeId,hover=slot.id==hoverId;
+-            if (selected && tab.w>8) {
+-                rounded(cr,tab.x+4,4,tab.w-8,height-8,8);
+-                const double c=light?1:0;
+-                cairo_set_source_rgba(cr,c,c,c,(light?.35:.26)*slot.opacity); cairo_fill(cr);
+-            }
++            // one tile per tab, 2px gaps (native groupbar look); selected tile lighter
++            const double gap=1;
++            rounded(cr,tab.x+(tab.x>1.5?gap:0),0,tab.w-(tab.x>1.5?gap:0)-(tab.x+tab.w<width-1.5?gap:0),height,8);
++            cairo_set_source_rgba(cr,light?.949:.118,light?.949:.118,light?.949:.125,(light?.38:.75)*slot.opacity); cairo_fill_preserve(cr);
++            if (selected) {
++                const double c=light?1:.5;
++                cairo_set_source_rgba(cr,c,c,c,(light?.6:.2)*slot.opacity);
++            } else cairo_set_source_rgba(cr,0,0,0,0);
++            cairo_fill(cr);
+             if (hover && tab.w>8) {
+                 rounded(cr,tab.x+4,4,tab.w-8,height-8,8);
+                 const double c=light?0:1;
+                 cairo_set_source_rgba(cr,c,c,c,light?.045:.06); cairo_fill(cr);
+             }
+-            if (tab.x>1.5) {
+-                rounded(cr,tab.x-1.5,height*.225,3,height*.55,1.5);
+-                cairo_set_source_rgba(cr,0,0,0,(light?.20:.30)*slot.opacity); cairo_fill(cr);
+-            }
+-            std::string title;
++            GlassTabs::TabLabel title;
+             const auto found=std::ranges::find(ids,slot.id);
+-            if (found!=ids.end()) title=w->m_group->fromIndex(found-ids.begin())->m_title;
++            if (found!=ids.end()) title=tabLabel(w->m_group->fromIndex(found-ids.begin()));
+             else if (motion) {
+                 const auto old=motion->titles.find(slot.id);
+                 if (old!=motion->titles.end()) title=old->second;
+@@ -315,16 +319,23 @@ class GlassDecoration : public IHyprWindowDecoration {
+             // Each shrinking title is clipped to its own tab as well as the outer bar.
+             cairo_save(cr);
+             cairo_rectangle(cr,tab.x,0,tab.w,height); cairo_clip(cr);
+-            if (tab.w>60) {
+-                pango_font_description_set_weight(font,selected?PANGO_WEIGHT_SEMIBOLD:PANGO_WEIGHT_NORMAL);
++            // centred; titles too long for the tab left-align and run off under a short fade, no ellipsis
++            if (tab.w>40) {
++                pango_font_description_set_weight(font,selected?PANGO_WEIGHT_MEDIUM:PANGO_WEIGHT_NORMAL);
+                 pango_layout_set_font_description(layout,font);
+-                pango_layout_set_width(layout,(tab.w-60)*PANGO_SCALE);
+-                pango_layout_set_text(layout,title.c_str(),-1);
+-                int tw,th; pango_layout_get_pixel_size(layout,&tw,&th);
+-                const double c=light?(selected?.08:.17):(selected?.97:.86);
+-                cairo_set_source_rgba(cr,c,c,c,slot.opacity);
+-                cairo_move_to(cr,tab.x+(tab.w-tw)/2,(height-th)/2);
+-                pango_cairo_show_layout(cr,layout);
++                pango_layout_set_width(layout,-1);
++                const double c=light?(selected?.08:.32):(selected?.97:.72);
++                const double pad=14,end=tab.x+tab.w-(hover?30:pad),fade=28;
++                cairo_push_group(cr);
++                GlassTabs::drawLabel(cr,layout,title,tab.x,tab.w,height,pad,c,slot.opacity);
++                auto text=cairo_pop_group(cr);
++                auto mask=cairo_pattern_create_linear(end-fade,0,end,0);
++                cairo_pattern_add_color_stop_rgba(mask,0,0,0,0,1);
++                cairo_pattern_add_color_stop_rgba(mask,1,0,0,0,0);
++                cairo_set_source(cr,text);
++                cairo_mask(cr,mask);
++                cairo_pattern_destroy(mask);
++                cairo_pattern_destroy(text);
+             }
+             if (hover) {
+                 const auto button=GlassTabs::closeBox(tab);
+@@ -385,6 +396,12 @@ int luaTheme(lua_State* L) {
+         if (w->m_isMapped && w->m_group) g_pHyprRenderer->damageBox(barBox(w));
+     return 0;
+ }
++int luaIcons(lua_State* L) {
++    GlassTabs::loadIcons(L,1);
++    for (const auto& w:Desktop::windowState()->windows())
++        if (w->m_isMapped && w->m_group) g_pHyprRenderer->damageBox(barBox(w));
++    return 0;
++}
+ #ifdef GLASS_TABS_TESTING
+ int testHover(lua_State* L) {
+     pointerMotion({luaL_checknumber(L,1),luaL_checknumber(L,2)});
+@@ -420,6 +437,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE pluginHandle) {
+     HyprlandAPI::addLuaFunction(handle,"glass_tabs","bar_box",luaBarBox);
+     HyprlandAPI::addLuaFunction(handle,"glass_tabs","swap",luaSwap);
+     HyprlandAPI::addLuaFunction(handle,"glass_tabs","theme",luaTheme);
++    HyprlandAPI::addLuaFunction(handle,"glass_tabs","icons",luaIcons);
+ #ifdef GLASS_TABS_TESTING
+     HyprlandAPI::addLuaFunction(handle,"glass_tabs","test_hover",testHover);
+     HyprlandAPI::addLuaFunction(handle,"glass_tabs","test_button",testButton);
+@@ -441,6 +459,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE pluginHandle) {
+ APICALL EXPORT void PLUGIN_EXIT() {
+     openListener.reset(); closeListener.reset(); frameListener.reset(); motionListener.reset(); buttonListener.reset();
+     groupMotions.clear();
++    GlassTabs::icons.cache.clear();
+     hovered={}; closePressed=false; pressedMember.reset(); pressedOwner.reset();
+     g_pHyprRenderer->m_renderPass.removeAllOfType("GlassGaussian");
+     // removeWindowDeco defers deletion on hidden group members in Hyprland 0.56.
+diff --git a/tests/label-render.cpp b/tests/label-render.cpp
+new file mode 100644
+index 0000000..d5c6268
+--- /dev/null
++++ b/tests/label-render.cpp
+@@ -0,0 +1,38 @@
++// Offscreen check of TabLabel.hpp: label-render <rules.lua> <out.png> <scale> <font px> <bar h> then "class\ttitle" lines on stdin.
++// Draws each row as dark + light tab tiles (colours as main.cpp) so logo size/alignment can be eyeballed.
++#include "../src/TabLabel.hpp"
++#include <iostream>
++int main(int argc,char** argv) {
++    if (argc<6) return 2;
++    auto L=luaL_newstate(); luaL_openlibs(L);
++    if (luaL_dofile(L,argv[1])) { std::cerr<<lua_tostring(L,-1)<<"\n"; return 1; }
++    GlassTabs::loadIcons(L,-1);
++    const double scale=std::stod(argv[3]),fontPx=std::stod(argv[4]),height=std::stod(argv[5]),tabW=300,gap=4;
++    std::vector<std::pair<std::string,std::string>> rows;
++    for (std::string line;std::getline(std::cin,line);) { const auto t=line.find('\t'); rows.push_back({line.substr(0,t),line.substr(t+1)}); }
++    auto surface=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,int((2*tabW+3*gap)*scale),int((rows.size()*(height+gap)+gap)*scale));
++    auto cr=cairo_create(surface); cairo_scale(cr,scale,scale);
++    cairo_set_source_rgb(cr,.45,.5,.55); cairo_paint(cr);
++    auto font=pango_font_description_from_string("Inter, JetBrainsMono Nerd Font Propo 13");
++    pango_font_description_set_absolute_size(font,fontPx*PANGO_SCALE);
++    auto layout=pango_cairo_create_layout(cr);
++    pango_layout_set_single_paragraph_mode(layout,TRUE);
++    double y=gap;
++    for (const auto& [cls,title]:rows) {
++        const auto label=GlassTabs::resolveLabel(cls,title);
++        std::cerr<<cls<<" → "<<(label.svg?"svg":"glyph")<<" | "<<label.title<<"\n";
++        for (int light=0;light<2;++light) {
++            const double x=gap+light*(tabW+gap),selected=y<gap+height; // first row = selected look
++            cairo_save(cr); cairo_translate(cr,0,y);
++            cairo_rectangle(cr,x,0,tabW,height);
++            cairo_set_source_rgba(cr,light?.949:.118,light?.949:.118,light?.949:.125,light?.38:.75); cairo_fill(cr);
++            pango_font_description_set_weight(font,selected?PANGO_WEIGHT_MEDIUM:PANGO_WEIGHT_NORMAL);
++            pango_layout_set_font_description(layout,font);
++            const double c=light?(selected?.08:.32):(selected?.97:.72);
++            GlassTabs::drawLabel(cr,layout,label,x,tabW,height,14,c,1);
++            cairo_restore(cr);
++        }
++        y+=height+gap;
++    }
++    cairo_surface_write_to_png(surface,argv[2]);
++}

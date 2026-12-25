@@ -1,0 +1,43 @@
+Hyprland 0.56 (BSD-3-Clause, same licence): tell Lua layouts about tiled resizes.
+Stock 0.56 calls CLuaTiledAlgorithm::resizeTarget and drops the delta. With this it reaches the layout as
+layout_msg "resize <target index> <dx> <dy> <corner bits>". Optional: see docs, "What each patch adds".
+
+diff -ru a/src/config/lua/layout/LuaLayoutProvider.cpp b/src/config/lua/layout/LuaLayoutProvider.cpp
+--- a/src/config/lua/layout/LuaLayoutProvider.cpp	2026-10-07 17:30:44.110867513 +0100
++++ b/src/config/lua/layout/LuaLayoutProvider.cpp	2026-10-07 17:30:44.130386057 +0100
+@@ -43,8 +43,23 @@
+     recalculate();
+ }
+ 
++// tiled resizes (mouse border/M-rdrag, keyboard) reach Lua as layout_msg "resize <i> <dx> <dy> <corner>",
++// i = 1-based index into ctx.targets, corner = Layout::eRectCorner bits (1 top, 2 bottom, 4 left, 8 right).
+ void CLuaTiledAlgorithm::resizeTarget(const Vector2D& Δ, SP<Layout::ITarget> target, Layout::eRectCorner corner) {
+-    recalculate();
++    if (!notifyTarget(target, std::format("resize {} {} {}", Δ.x, Δ.y, sc<int>(corner))))
++        recalculate();
++}
++
++bool CLuaTiledAlgorithm::notifyTarget(SP<Layout::ITarget> target, const std::string& msg) {
++    auto       targets = liveTargets();
++    const auto it      = std::ranges::find(targets, target);
++    if (it == targets.end())
++        return false;
++
++    const auto verb = msg.substr(0, msg.find(' '));
++    const auto rest = msg.substr(verb.size());
++    layoutMsg(std::format("{} {}{}", verb, std::distance(targets.begin(), it) + 1, rest)); // recalculates
++    return true;
+ }
+ 
+ void CLuaTiledAlgorithm::recalculate(Layout::eRecalculateReason reason) {
+diff -ru a/src/config/lua/layout/LuaLayoutProvider.hpp b/src/config/lua/layout/LuaLayoutProvider.hpp
+--- a/src/config/lua/layout/LuaLayoutProvider.hpp	2026-10-07 17:30:44.110906722 +0100
++++ b/src/config/lua/layout/LuaLayoutProvider.hpp	2026-10-07 17:30:44.130191604 +0100
+@@ -54,6 +54,7 @@
+         bool                             callRecalculate(const std::vector<SP<Layout::ITarget>>& targets);
+         void                             applyDefaultGrid(const std::vector<SP<Layout::ITarget>>& targets);
+         void                             reportError(const std::string& message);
++        bool                             notifyTarget(SP<Layout::ITarget> target, const std::string& msg);
+     };
+ 
+ }
