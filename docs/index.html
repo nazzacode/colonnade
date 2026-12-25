@@ -47,7 +47,7 @@ th,td{text-align:left;vertical-align:top;padding:.55rem .8rem .55rem 0;border-bo
 <figure class="wide"><img src="img/weights.svg" alt="Three columns at a third each; the middle set to half; one border moved; one column closed and the others filling in proportion"></figure>
 <p>The gaps follow a similar rule. Your two side margins are a fixed amount of empty space, and the columns share it out evenly, so a third column makes every gap narrower and takes nothing from the windows.</p>
 <figure class="wide"><img src="img/gaps.svg" alt="One to four columns: gaps shrink from 48 to 19 pixels while the windows' total width stays 1504 pixels"></figure>
-<p>Past a certain number of columns, gaps stop at a minimum and the windows do get narrower. Weights are saved per workspace, so a config reload or a restart of the layout keeps them.</p>
+<p>Weights are saved per workspace, so a config reload or a restart of the layout keeps them.</p>
 
 <h2>Drawers</h2>
 <p>An optional extra for windows you want near but not in the layout, such as a music player or a chat. They float over the workspace in five slots. One key hides them past the edge of the screen and brings them back.</p>
@@ -60,7 +60,7 @@ th,td{text-align:left;vertical-align:top;padding:.55rem .8rem .55rem 0;border-bo
 <li>Rules are tried in order. A rule matches when its text is part of the window's class or title, and names a logo: <code>{ class = "code", icon = "vscode" }</code>. Your rules come before the built-in ones.</li>
 <li>With no match, the name is guessed from the class. A web app gives its site (<code>chrome-web.whatsapp.com__-Default</code> → <code>whatsapp</code>). Otherwise the whole class is tried, then its parts from the end (<code>com.mitchellh.ghostty</code> → <code>ghostty</code>).</li>
 <li>If a logo file with that name exists, its outline is filled with the title's colour. That is why any SVG matches the bar, and why it stays readable in light and dark.</li>
-<li>If there is none, the tab shows a symbol from the font, or a plain dot.</li>
+<li>If there is none, the tab shows a symbol: the one its rule names, or a generic app symbol. Symbols need a Nerd Font.</li>
 </ol>
 <p>Rules also shorten titles: <code>strip = " - Visual Studio Code"</code> removes what the logo already says.</p>
 

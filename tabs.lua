@@ -19,6 +19,8 @@ return function(layout, here, o)
     } } })
   end
 
+  for class in pairs(no_tab) do hl.window_rule({ match = { class = "^" .. class:gsub("%p", "%%%0"):gsub("%%", "\\") .. "$" }, group = "barred" }) end -- auto_group too
+
   local function tabify(w) -- plain tiled window → group of one
     local ws = w and w.workspace
     if not tabs_on or not ws or ws.id < 1 or w.floating or w.pinned or w.group or no_tab[w.class] then return end

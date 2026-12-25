@@ -60,16 +60,20 @@ local function screen(m, label) -- what the layout placed right now; label(box) 
 end
 
 -- frames = { { svg, caption, key? }, … } in one row (or `cols` per row)
-local GX, CAP = 130, 190
+local GX = 130
 local function save(name, title, frames, cols)
   cols = cols or #frames
   local rows = math.ceil(#frames / cols)
+  local z = ({ 0.8, 1, 1.25, 1.75 })[cols] -- caption size: the more screens across, the smaller they are shown
+  local has = function(i) for _, f in ipairs(frames) do if f[i] and f[i] ~= "" then return true end end end
+  local CAP = (has(2) and 110 or 0) * z + (has(3) and 80 or 0) * z
+  local cap = function(cls, y, s) return ('<g transform="translate(0 %.0f) scale(%.2f)">%s</g>'):format(SH + y * z, z, text(cls, 0, 0, s, "start")) end
   local W, H = cols * SW + (cols - 1) * GX, rows * (SH + CAP) + (rows - 1) * 60
   local out = { ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img"><title>%s</title>%s'):format(W, H, esc(title), CSS) }
   for i, f in ipairs(frames) do
     local c, r = (i - 1) % cols, (i - 1) // cols
     out[#out + 1] = ('<g transform="translate(%d %d)">%s%s%s</g>'):format(c * (SW + GX), r * (SH + CAP + 60), f[1],
-      text("c", 0, SH + 88, f[2], "start"), f[3] and text("k", 0, SH + 165, f[3], "start") or "")
+      f[2] ~= "" and cap("c", 84, f[2]) or "", f[3] and f[3] ~= "" and cap("k", 160, f[3]) or "")
   end
   out[#out + 1] = "</svg>\n"
   local h = assert(io.open(dir .. "/docs/img/" .. name .. ".svg", "w"))
@@ -143,7 +147,7 @@ do
     table.sort(xs, function(p, q) return p.x < q.x end)
     local tot = 0
     for _, b in ipairs(xs) do tot = tot + b.w end
-    f[i] = { screen(m), ("%d column%s: %d gaps of %.0f px"):format(i, i > 1 and "s" or "", i + 1, xs[1].x), ("windows: %.0f px in total"):format(tot) }
+    f[i] = { screen(m), ("%d gaps of %.0f px"):format(i + 1, xs[1].x), ("windows: %.0f px"):format(tot) }
   end
   save("gaps", "The side margins are a fixed budget, shared by every gap", f, 4)
 end
@@ -179,7 +183,7 @@ do
     while j <= NY do
       local k = j
       while k < NY and grid[i][k + 1] == grid[i][j] do k = k + 1 end
-      out[#out + 1] = ('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>'):format(color[grid[i][j]], AREA.x + (i - 1) * cw, AREA.y + (j - 1) * ch, cw + 0.6, (k - j + 1) * ch + 0.6)
+      out[#out + 1] = ('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f" shape-rendering="crispEdges"/>'):format(color[grid[i][j]], AREA.x + (i - 1) * cw, AREA.y + (j - 1) * ch, cw + 0.6, (k - j + 1) * ch + 0.6)
       local id = grid[i][j] .. (grid[i][j] == "new column" and (i <= NX / 4 and "1" or i <= NX * 3 / 4 and "2" or "3") or "")
       local q = box[id] or { x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0, s = grid[i][j] }
       q.x0, q.x1 = math.min(q.x0, i - 1), math.max(q.x1, i); q.y0, q.y1 = math.min(q.y0, j - 1), math.max(q.y1, k)
@@ -192,7 +196,7 @@ do
     if q.s == "new column" then out[#out + 1] = text("m", cx, cy - 10, "new") .. text("m", cx, cy + 50, "column")
     else out[#out + 1] = text("c", cx, cy + 20, q.s) end
   end
-  save("drop", "Where a window dropped with the mouse lands, over two columns A and B", { { table.concat(out), "Two columns, A and B; X dropped at each point" } })
+  save("drop", "Where a window dropped with the mouse lands, over two columns A and B", { { table.concat(out), "" } })
 end
 
 ---------------- 6 drawers ----------------
@@ -202,6 +206,6 @@ do
   local s = S.slots(S.area({ x = 0, y = 0, width = SW, height = SH, scale = 1 }))
   local out = { rect("s", 0, 0, SW, SH, 34) }
   for _, k in ipairs(S.ORDER) do out[#out + 1] = tile(s[k], { k }, k, k == "c", ({ c = "centre", l = "left", r = "right", t = "top", b = "bottom" })[k]) end
-  save("drawers", "The five drawer slots", { { table.concat(out), "Five slots; new windows take the centre first" } })
+  save("drawers", "The five drawer slots", { { table.concat(out), "" } })
 end
 
