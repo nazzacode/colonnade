@@ -32,7 +32,7 @@ return function(layout, here, o)
 
   local A = {}
 
-  -- tile next to w in a direction, sharing an edge range with it: nearest, then the most overlap. Hidden tabs share w's box → skipped
+  -- tile next to w in a direction, sharing an edge range with it: nearest, then the most overlap. Tabs of one stack share a box
   local AXIS = { left = { "x", "y", -1 }, right = { "x", "y", 1 }, up = { "y", "x", -1 }, down = { "y", "x", 1 } }
   local function beside(w, dir)
     local a, b, sign = table.unpack(AXIS[dir])
@@ -44,7 +44,7 @@ return function(layout, here, o)
         if d > 0 and over > 0 and (not best or d < bd or (d == bd and over > bo)) then best, bd, bo = x, d, over end
       end
     end
-    return best
+    return best and best.group and best.group.current or best -- a stack → the tab it is showing
   end
   local index = function(w) for n, m in ipairs(w.group and w.group.members or {}) do if m.address == w.address then return n end end end
 
