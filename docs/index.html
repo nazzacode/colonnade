@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colonnade: how the layout works</title>
+<style>
+:root{--bg:#fbfbfd;--fg:#262c3b;--dim:#677086;--line:#dfe3ec;--code:#eef1f6;--link:#2f5fc0}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#d7dcea;--dim:#929bb1;--line:#2b3140;--code:#1c2029;--link:#8db1f7}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 Inter,system-ui,sans-serif}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem 5rem}h1{font-size:2.1rem;line-height:1.2;margin:0 0 .4rem}
+h2{font-size:1.35rem;margin:3rem 0 .6rem;line-height:1.3}p{margin:.7rem 0}.lead{color:var(--dim);font-size:1.1rem}
+figure{margin:1.6rem 0}figure img{display:block;width:100%;height:auto}figcaption{color:var(--dim);font-size:.9rem;margin-top:.5rem}
+@media (min-width:64rem){figure.wide{margin-left:-7rem;margin-right:-7rem}}
+code{font:.88em ui-monospace,"JetBrains Mono",monospace;background:var(--code);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code);padding:1rem;border-radius:8px;overflow-x:auto}pre code{background:none;padding:0}
+a{color:var(--link)}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:.55rem .8rem .55rem 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500}
+</style>
+<main>
+<h1>Colonnade</h1>
+<p class="lead">Columns and tabs for Hyprland. New windows open as tabs, and the columns always fit the screen.</p>
+<figure class="wide"><img src="img/desktop.jpg" alt="Two columns on a desktop; the left one holds three tabs with app logos"><figcaption>Two columns. The left one holds three tabs. (Terminals dressed up as apps, in a test machine.)</figcaption></figure>
+
+<h2>The idea</h2>
+<p>A tiling window manager usually makes room for a new window by splitting one you already have. Open a terminal for ten seconds and the page you were reading changes shape twice.</p>
+<p>Here a new window opens as a tab on the window you are in. Nothing else moves. When you want two things side by side, you move a tab out, and that is the only time the screen is divided.</p>
+<figure class="wide"><img src="img/idea.svg" alt="Four windows opened one after another: a splitting tiler ends with four small tiles, Colonnade with four tabs in one tile"></figure>
+
+<h2>When a window opens</h2>
+<ol>
+<li>Every tiled window is a Hyprland group. A group of one looks like a plain window and shows no tab bar.</li>
+<li>Hyprland's own <code>auto_group</code> puts a new window into the focused group, right after the current tab.</li>
+<li>On an empty workspace, the window becomes a group of one, ready for the next.</li>
+<li>Dialogs that float keep floating. Password prompts never become tabs.</li>
+</ol>
+
+<h2>Moving a tab out into a column</h2>
+<p>One key per direction does everything. Sideways, a tab walks along its bar, and past the end it gets a column of its own. A window already alone joins the tabs next to it. Up and down stack windows inside a column.</p>
+<figure class="wide"><img src="img/move.svg" alt="Six steps: three tabs; one gets its own column; a second joins it; it moves below; it goes back into the first tabs; a new window opens as a tab there"></figure>
+<p>With the mouse, drop a window on a tab bar to add it there, or anywhere else to place it. This map was made by dropping a window at 2304 points and asking the layout where it went:</p>
+<figure><img src="img/drop.svg" alt="Map of drop zones over two columns: edges and middle make a new column, the rest goes above or below"></figure>
+
+<h2>Why the columns always fit</h2>
+<p>A column does not have a width. It has a weight, and its width is its share of all the weights:</p>
+<pre><code>width = space × weight ÷ sum of the weights</code></pre>
+<p>Shares add up to one, so columns cannot overflow the screen or leave a hole, whatever is opened, closed or resized. Rows inside a column work the same way.</p>
+<figure class="wide"><img src="img/weights.svg" alt="Three columns at a third each; the middle set to half; one border moved; one column closed and the others filling in proportion"></figure>
+<p>The gaps follow a similar rule. Your two side margins are a fixed amount of empty space, and the columns share it out evenly, so a third column makes every gap narrower and takes nothing from the windows.</p>
+<figure class="wide"><img src="img/gaps.svg" alt="One to four columns: gaps shrink from 48 to 19 pixels while the windows' total width stays 1504 pixels"></figure>
+<p>Past a certain number of columns, gaps stop at a minimum and the windows do get narrower. Weights are saved per workspace, so a config reload or a restart of the layout keeps them.</p>
+
+<h2>Drawers</h2>
+<p>An optional extra for windows you want near but not in the layout, such as a music player or a chat. They float over the workspace in five slots. One key hides them past the edge of the screen and brings them back.</p>
+<figure><img src="img/drawers.svg" alt="Five slots: centre, left, right, top and bottom"></figure>
+
+<h2>Where the logos come from</h2>
+<figure><img src="img/tabs.png" alt="Tab bar with a GNOME, a Ghostty and a VS Code logo"></figure>
+<p>The pictures are <a href="https://simpleicons.org">Simple Icons</a>, a free collection of about 3400 one-colour brand logos. A few that it lacks sit in <code>icons/</code>. For each tab:</p>
+<ol>
+<li>Rules are tried in order. A rule matches when its text is part of the window's class or title, and names a logo: <code>{ class = "code", icon = "vscode" }</code>. Your rules come before the built-in ones.</li>
+<li>With no match, the name is guessed from the class. A web app gives its site (<code>chrome-web.whatsapp.com__-Default</code> → <code>whatsapp</code>). Otherwise the whole class is tried, then its parts from the end (<code>com.mitchellh.ghostty</code> → <code>ghostty</code>).</li>
+<li>If a logo file with that name exists, its outline is filled with the title's colour. That is why any SVG matches the bar, and why it stays readable in light and dark.</li>
+<li>If there is none, the tab shows a symbol from the font, or a plain dot.</li>
+</ol>
+<p>Rules also shorten titles: <code>strip = " - Visual Studio Code"</code> removes what the logo already says.</p>
+
+<h2>What each patch adds</h2>
+<p>The layout is plain Lua and runs on an unmodified Hyprland. Two optional pieces are compiled.</p>
+<div class="scroll"><table>
+<tr><th>Piece</th><th>Adds</th><th>Without it</th></tr>
+<tr><td>Glass tabs plugin, patched<br><small>built for one exact Hyprland version</small></td><td>Frosted tab bar, logos, shortened and centred titles</td><td>Hyprland's own tab bar with a plain style. Same tabs, same keys, no logos</td></tr>
+<tr><td>Resize patch for Hyprland<br><small>means rebuilding Hyprland</small></td><td>Dragging a window border directly, and Hyprland's own resize commands</td><td>Super + right-drag still moves the nearest border, and the resize keys work: both are done in Lua</td></tr>
+</table></div>
+
+<h2>Credits</h2>
+<ul>
+<li><a href="https://i3wm.org">i3</a>: tabbed containers, and moving windows between them with one key per direction.</li>
+<li><a href="https://github.com/paperwm/PaperWM">PaperWM</a>: opening a window should not resize the others, and columns as the unit.</li>
+<li><a href="https://github.com/YaLTeR/niri">niri</a>: columns with stacked windows, preset widths, and how it feels to use them. PaperWM and niri let the strip run off the screen; Colonnade keeps it on screen and puts the overflow in tabs.</li>
+<li><a href="https://hyprland.org">Hyprland</a>: groups, and layouts written in Lua.</li>
+<li><a href="https://github.com/EwhenJoo/hypr-glass-tabs">hypr-glass-tabs</a> by EwhenJoo: the tab bar the plugin builds on.</li>
+</ul>
+<p><small>The diagrams are drawn by the layout code itself (<code>tools/diagrams.lua</code>), except the splitting tiler in the first one. Logos are trademarks of their owners.</small></p>
+</main>
+</html>

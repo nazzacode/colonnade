@@ -143,6 +143,21 @@ local function show()
   return table.concat(parts, " | ")
 end
 
+local function tab_open(name) -- tabs first: the new window joins the focused window's group (auto_group)
+  local on = hl.get_active_window()
+  if not on then local w = open(name); mk_group(w); return w end
+  if not on.group then mk_group(on) end
+  nid = nid + 1
+  local w = { name = name, stable_id = nid, address = "0x" .. nid, workspace = { id = 1 }, floating = false, group = on.group }
+  wins[name] = w
+  local ms, at = on.group.members, #on.group.members
+  for i, m in ipairs(ms) do if m == on then at = i end end
+  local t = target_of(on)
+  table.insert(ms, at + 1, w); on.group.size = #ms
+  t.window = w
+  activate(w); recalc()
+  return w
+end
 local function reload() -- fresh Lua state, targets re-arrive one by one
   package.loaded.layout = nil
   colonnade = require("layout")(STATE, gaps and function() return gaps end)
@@ -151,7 +166,7 @@ local function reload() -- fresh Lua state, targets re-arrive one by one
   for _, t in ipairs(all) do table.insert(targets, t); recalc() end
 end
 return {
-  wins = wins, outer = outer, open = open, drag = drag, resize = resize, cont = cont, move = move, msg = msg, show = show,
+  tab_open = tab_open, group = mk_group, wins = wins, outer = outer, open = open, drag = drag, resize = resize, cont = cont, move = move, msg = msg, show = show,
   activate = activate, recalc = recalc, reload = reload, target_of = target_of, mk_target = mk_target,
   targets = function() return targets end, set_targets = function(t) targets = t end,
   cursor = function(x, y) cursor = { x = x, y = y } end,
