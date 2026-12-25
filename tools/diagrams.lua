@@ -69,10 +69,10 @@ local function save(name, title, frames, cols)
   local CAP = (has(2) and 110 or 0) * z + (has(3) and 80 or 0) * z
   local cap = function(cls, y, s) return ('<g transform="translate(0 %.0f) scale(%.2f)">%s</g>'):format(SH + y * z, z, text(cls, 0, 0, s, "start")) end
   local W, H = cols * SW + (cols - 1) * GX, rows * (SH + CAP) + (rows - 1) * 60
-  local out = { ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img"><title>%s</title>%s'):format(W, H, esc(title), CSS) }
+  local out = { ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %.0f" role="img"><title>%s</title>%s'):format(W, H, esc(title), CSS) }
   for i, f in ipairs(frames) do
     local c, r = (i - 1) % cols, (i - 1) // cols
-    out[#out + 1] = ('<g transform="translate(%d %d)">%s%s%s</g>'):format(c * (SW + GX), r * (SH + CAP + 60), f[1],
+    out[#out + 1] = ('<g transform="translate(%d %.0f)">%s%s%s</g>'):format(c * (SW + GX), r * (SH + CAP + 60), f[1],
       f[2] ~= "" and cap("c", 84, f[2]) or "", f[3] and f[3] ~= "" and cap("k", 160, f[3]) or "")
   end
   out[#out + 1] = "</svg>\n"
@@ -178,12 +178,15 @@ do
   local cw, ch, box = AREA.w / NX, AREA.h / NY, {}
   local grid = {}
   for i = 1, NX do grid[i] = {}; for j = 1, NY do grid[i][j] = where(AREA.x + (i - 0.5) * cw, AREA.y + (j - 0.5) * ch) end end
-  for i = 1, NX do -- vertical runs of one answer → one rect
+  local runs, last = {}, {}
+  for i = 1, NX do -- neighbouring cells with one answer → one rect
     local j = 1
     while j <= NY do
       local k = j
       while k < NY and grid[i][k + 1] == grid[i][j] do k = k + 1 end
-      out[#out + 1] = ('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f" shape-rendering="crispEdges"/>'):format(color[grid[i][j]], AREA.x + (i - 1) * cw, AREA.y + (j - 1) * ch, cw + 0.6, (k - j + 1) * ch + 0.6)
+      local r = last[j .. ":" .. k .. grid[i][j]]
+      if r and r.x1 == i - 1 then r.x1 = i else r = { x0 = i - 1, x1 = i, y0 = j - 1, y1 = k, c = color[grid[i][j]] }; runs[#runs + 1] = r end
+      last[j .. ":" .. k .. grid[i][j]] = r
       local id = grid[i][j] .. (grid[i][j] == "new column" and (i <= NX / 4 and "1" or i <= NX * 3 / 4 and "2" or "3") or "")
       local q = box[id] or { x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0, s = grid[i][j] }
       q.x0, q.x1 = math.min(q.x0, i - 1), math.max(q.x1, i); q.y0, q.y1 = math.min(q.y0, j - 1), math.max(q.y1, k)
@@ -191,7 +194,12 @@ do
       j = k + 1
     end
   end
-  for _, q in pairs(box) do
+  for _, r in ipairs(runs) do out[#out + 1] = rect(r.c, AREA.x + r.x0 * cw, AREA.y + r.y0 * ch, (r.x1 - r.x0) * cw, (r.y1 - r.y0) * ch, 0) end
+  local ids = {}
+  for id in pairs(box) do ids[#ids + 1] = id end
+  table.sort(ids) -- same file every run
+  for _, id in ipairs(ids) do
+    local q = box[id]
     local cx, cy = AREA.x + (q.x0 + q.x1) / 2 * cw, AREA.y + (q.y0 + q.y1) / 2 * ch
     if q.s == "new column" then out[#out + 1] = text("m", cx, cy - 10, "new") .. text("m", cx, cy + 50, "column")
     else out[#out + 1] = text("c", cx, cy + 20, q.s) end
