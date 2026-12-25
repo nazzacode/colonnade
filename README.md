@@ -64,7 +64,7 @@ hl.bind("SUPER + backslash", c.msg("preset w"))
 
 ![Tab bar with app logos](docs/img/tabs.png)
 
-This is a compiled plugin, a patched [hypr-glass-tabs](https://github.com/EwhenJoo/hypr-glass-tabs). It loads only into the exact Hyprland build it was made for, and has been tested on 0.56.2. Without it everything else works, with Hyprland's own tab bar.
+This is a compiled plugin, a patched [hypr-glass-tabs](https://github.com/EwhenJoo/hypr-glass-tabs). It loads only into the exact Hyprland build it was made for, and works on 0.56 only for now: it does not build against 0.57. Without it everything else works, with Hyprland's own tab bar.
 
 With Home Manager, built against your own Hyprland, logos included:
 
@@ -82,7 +82,7 @@ Add a logo: `icons = { { class = "myapp", icon = "/path/to/logo.svg", strip = " 
 ## Limits
 
 - Dragging a window border directly needs `patches/hyprland-lua-layout-resize.patch` in Hyprland itself. Use Super + right-drag instead.
-- Hyprland's Lua layouts are new. This is tested on 0.56.2.
+- Hyprland's Lua layouts are new. This is tested on 0.56.2; on 0.57.2 only the config check has been run.
 
 ## Tests
 
