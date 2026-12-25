@@ -42,7 +42,13 @@ return function(here)
     local p = hl.get_cursor_pos()
     local w = p and under(p)
     if not w or (w.fullscreen or 0) ~= 0 or not (w.floating or here(w.workspace)) then return end
-    hl.dispatch(hl.dsp.focus({ window = sel(w) })) -- layout messages go to the focused workspace
+    -- layout messages go to the focused workspace. Focusing moves the cursor to the window's middle (unless
+    -- cursor.no_warps), and the border would jump along: put it back
+    local active = hl.get_active_window()
+    if not active or active.address ~= w.address then
+      hl.dispatch(hl.dsp.focus({ window = sel(w) }))
+      hl.dispatch(hl.dsp.cursor.move({ x = p.x, y = p.y }))
+    end
     local right, bottom = p.x > w.at.x + w.size.x / 2, p.y > w.at.y + w.size.y / 2
     -- a tab group is slotted under one of its members: any of them finds it (layout.lua looks the id up)
     d = { w = w, id = w.stable_id, x = p.x, y = p.y, corner = (right and 8 or 4) + (bottom and 2 or 1) }
