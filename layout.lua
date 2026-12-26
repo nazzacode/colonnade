@@ -1,5 +1,5 @@
--- layout.lua · the Colonnade tiling layout for Hyprland's Lua layout API ("lua:colonnade").
---   local col = require("colonnade.layout")(state_dir, ws_gaps, on_outer)
+-- layout.lua · the Tab Stack tiling layout for Hyprland's Lua layout API ("lua:tabstack").
+--   local col = require("tabstack.layout")(state_dir, ws_gaps, on_outer)
 --   → registers the layout, returns { move = fn(window, dir), leaving = fn(window), ncols = fn(ws_id) }.
 -- Usually loaded through init.lua. tests/layout_test.lua runs it against a mock Hyprland.
 return function(state_dir, ws_gaps, on_outer) -- ws_gaps(id) → { out, gin } per-ws gaps; nil → general.gaps_*
@@ -15,10 +15,10 @@ return function(state_dir, ws_gaps, on_outer) -- ws_gaps(id) → { out, gin } pe
 -- so gaps tighten as columns are added and the windows keep the same total width.
 -- "resize <i|@stable_id> <dx> <dy> <corner>": moves the border on the grabbed side of one tile. Sent by init.lua (mod +
 -- right-drag), or by Hyprland itself with patches/hyprland-lua-layout-resize.patch (border drags, resizeactive).
--- Survives reloads: state saved to state_dir/colonnade, and a key is only forgotten once its window has left the
+-- Survives reloads: state saved to state_dir/tabstack, and a key is only forgotten once its window has left the
 -- workspace (on reload targets re-arrive one by one; pruning on absence used to reshuffle every column).
 local colstate, rowh = {}, {} -- ws id → { cols } · key → row weight
-local cols_path = state_dir .. "/colonnade" -- one line per ws: "<id> k,k~rowweight|k@colweight"
+local cols_path = state_dir .. "/tabstack" -- one line per ws: "<id> k,k~rowweight|k@colweight"
 
 local function col_sig(cols)
   local parts = {}
@@ -380,7 +380,7 @@ local function centre(cols, i)
   end
 end
 
-hl.layout.register("colonnade", {
+hl.layout.register("tabstack", {
   recalculate = function(ctx)
     local cols, by, _, id = col_sync(ctx)
     col_place(cols, by, ctx.area, id)
@@ -451,7 +451,7 @@ hl.layout.register("colonnade", {
         end -- alone: nothing (col_move tabs into the neighbour; stacking is j/k's job)
       end
     else
-      return "colonnade: expected move|swap l|r|u|d, nudge l|r|u|d <px>, preset w|h, mirror, transpose, centre, equalize, resize"
+      return "tabstack: expected move|swap l|r|u|d, nudge l|r|u|d <px>, preset w|h, mirror, transpose, centre, equalize, resize"
     end
     colstate[id] = cols
     if id > 0 then col_save(id) end
@@ -459,7 +459,7 @@ hl.layout.register("colonnade", {
   end,
 })
 
--- tab ops on a colonnade ws, run by move() before the native dispatch (which recalculates straight away):
+-- tab ops on a tabstack ws, run by move() before the native dispatch (which recalculates straight away):
 -- slot the group under a member that stays, place k (place(cols, i, j, k), nil = k leaves the state) → k lands there.
 local function col_retab(w, place)
   local id, k = w.workspace.id, tostring(w.stable_id)
@@ -502,7 +502,7 @@ local function tab_index(w)
 end
 
 -- tab w (loose or a lone tab) into near's tabs, at the far end → the next press that way leaves again.
--- Not into_group = dir: it only sees windows ≤ 2 px apart, and colonnade's gaps can be wider.
+-- Not into_group = dir: it only sees windows ≤ 2 px apart, and tabstack's gaps can be wider.
 local function tab_into(w, near, dir)
   local at = function(o) return "address:" .. o.address end
   col_retab(w)
@@ -519,7 +519,7 @@ local function tab_into(w, near, dir)
   for _ = 1, fwd and w.group.size - i or i - 1 do hl.dispatch(hl.dsp.group.move_window({ forward = fwd })) end
 end
 
--- move on colonnade: sideways = tabs, down/up = split.
+-- move on tabstack: sideways = tabs, down/up = split.
 --   h/l  tab: reorder; edge tab or untabbed → straight into the neighbour's tabs · no neighbour that side → own column
 --   j/k  tab: leave the group, land below/above it in the column · untabbed: reorder within the column
 local function col_move(w, dir)

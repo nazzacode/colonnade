@@ -1,5 +1,5 @@
 -- drawers.lua · a floating layer over the workspace with 5 slots that fit together, and a drop-down terminal.
---   require("colonnade.drawers")({ terminal = "foot" }) → { toggle, in_out, term, scratch_term, move, to, grow, reset, … }
+--   require("tabstack.drawers")({ terminal = "foot" }) → { toggle, in_out, term, scratch_term, move, to, grow, reset, … }
 -- Optional: turned on with setup({ drawers = true }). The geometry part is pure (tests/drawers_test.lua).
 --
 --   ┌───┬─────────┬───┐   l / r  SIDE wide, full height (cheat sheets, side panels)
@@ -23,7 +23,7 @@ S.SIDE, S.EDGE, S.PAD, S.GAP = 0.2, 0.25, 24, 12
 S.ORDER = { "c", "l", "r", "b", "t" } -- new scratch window → first free slot
 -- resize anchor per slot (0 = left/top edge stays put, .5 = centre, 1 = right/bottom)
 S.ANCHOR = { c = { .5, .5 }, l = { 0, .5 }, r = { 1, .5 }, t = { .5, 0 }, b = { .5, 1 } }
-S.TERM, S.SCRATCH = "colonnade.term", "colonnade.scratch" -- classes of our spawned terminals
+S.TERM, S.SCRATCH = "tabstack.term", "tabstack.scratch" -- classes of our spawned terminals
 S.SOLO = {} -- classes that go to the workspace, not a slot, when opened while the layer has focus: { firefox = true }
 S.SOLO_PAT = {} -- same, as Lua patterns
 S.solo = function(class)
@@ -435,8 +435,8 @@ return function(ctx)
     hl.timer(function() for _, o in ipairs(heads("scratch")) do tidy(o) end end, { timeout = 1, type = "oneshot" }) -- last-but-one tab closed
   end)
   -- the layer itself only fades: the windows do the moving
-  hl.curve("colonnade", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
-  hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 0.8, bezier = "colonnade", style = "fade" })
+  hl.curve("tabstack", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
+  hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 0.8, bezier = "tabstack", style = "fade" })
 
   A.is_scratch = function(w) return is_scratch(w.workspace) end
   A.debug = { cshape = cshape, away = away, put = put, home = home, place = place, send = send, pop = pop, bar = bar, slot = slot, restore = restore }

@@ -1,4 +1,4 @@
-# Colonnade
+# Tab Stack
 
 Columns and tabs for Hyprland: a new window opens as a tab, and the columns always fit the screen.
 
@@ -15,8 +15,8 @@ How it works, with diagrams: [docs/index.html](docs/index.html).
 Needs Hyprland 0.56 or later with a Lua config (`~/.config/hypr/hyprland.lua`). Nothing to compile.
 
 ```sh
-git clone https://github.com/nazzacode/colonnade ~/.config/hypr/colonnade
-echo 'require("colonnade").setup({ keys = "SUPER" })' >> ~/.config/hypr/hyprland.lua
+git clone https://github.com/nazzacode/tab-stack ~/.config/hypr/tabstack
+echo 'require("tabstack").setup({ keys = "SUPER" })' >> ~/.config/hypr/hyprland.lua
 ```
 
 It starts working when Hyprland reloads the config, which is on save. To remove it, delete the line and the folder.
@@ -24,7 +24,7 @@ It starts working when Hyprland reloads the config, which is on save. To remove 
 `keys = "SUPER"` replaces whatever you had on the keys below. Leave it out to bind your own:
 
 ```lua
-local c = require("colonnade").setup({})
+local c = require("tabstack").setup({})
 hl.bind("SUPER + SHIFT + l", c.move("right"))
 hl.bind("SUPER + backslash", c.msg("preset w"))
 ```
@@ -68,10 +68,10 @@ This is a compiled plugin, a patched [hypr-glass-tabs](https://github.com/EwhenJ
 With Home Manager, built against your own Hyprland, logos included:
 
 ```nix
-inputs.colonnade.url = "github:nazzacode/colonnade";
+inputs.tabstack.url = "github:nazzacode/tab-stack";
 # in your home configuration
-imports = [ inputs.colonnade.homeModules.default ];
-colonnade = { enable = true; glassTabs = true; };
+imports = [ inputs.tabstack.homeModules.default ];
+tabstack = { enable = true; glassTabs = true; };
 ```
 
 Then set `glass_tabs = true` in `setup`. Without Nix, get the logos with `tools/fetch-icons.sh`, apply `glass-tabs/hypr-glass-tabs.patch` to hypr-glass-tabs at `93a842d`, run its `make`, and copy `build/glass-tabs.so` into `glass-tabs/`.

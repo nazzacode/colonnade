@@ -64,7 +64,7 @@ return function(layout, here, o)
     end
   end
 
-  -- colonnade: layout.move (sideways = tabs, up / down = split). Other layouts: reorder the tab, leave from the edge tab
+  -- tabstack: layout.move (sideways = tabs, up / down = split). Other layouts: reorder the tab, leave from the edge tab
   A.move = function(dir)
     local plain = dsp.window.move({ direction = dir, group_aware = true })
     return function()

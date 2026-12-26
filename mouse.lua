@@ -1,7 +1,7 @@
 -- mouse.lua · hold a key, drag with a mouse button: the nearest border follows. Needs no compositor patch:
 -- stock 0.56 never tells a Lua layout about resizes, so this reads the cursor while the button is down and sends
 -- "resize @<window> <dx> <dy> <corner>" to the layout. Floating windows are resized directly.
--- → bind(mod, button): colonnade.mouse("SUPER", "mouse:273")
+-- → bind(mod, button): tabstack.mouse("SUPER", "mouse:273")
 return function(here)
   local STEP = 16 -- ms
   local d -- the running drag: { w, x, y, corner }

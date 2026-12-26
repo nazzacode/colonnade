@@ -107,8 +107,8 @@ do
   end
   local f, m = {}, new()
   for i = 1, 4 do f[i] = { halves(i), i == 1 and "Splitting: every window resizes the others" or "" } end
-  for i = 1, 4 do m.tab_open(string.char(64 + i)); f[4 + i] = { screen(m), i == 1 and "Colonnade: a new window is a new tab" or "" } end
-  save("idea", "Opening four windows: a splitting tiler against Colonnade", f, 4)
+  for i = 1, 4 do m.tab_open(string.char(64 + i)); f[4 + i] = { screen(m), i == 1 and "Tab Stack: a new window is a new tab" or "" } end
+  save("idea", "Opening four windows: a splitting tiler against Tab Stack", f, 4)
 end
 
 ---------------- 2 moving a tab out and back ----------------

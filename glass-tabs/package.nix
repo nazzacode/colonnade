@@ -2,7 +2,7 @@
 { lib, hyprlandPlugins, fetchFromGitHub, hyprland, lua, librsvg }:
 hyprlandPlugins.mkHyprlandPlugin {
   pluginName = "hypr-glass-tabs";
-  version = "1.2.1-colonnade";
+  version = "1.2.1-tabstack";
   src = fetchFromGitHub {
     owner = "EwhenJoo";
     repo = "hypr-glass-tabs";

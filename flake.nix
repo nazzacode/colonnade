@@ -1,5 +1,5 @@
 {
-  description = "Colonnade: columns and tabs for Hyprland. New windows open as tabs, columns always fit the screen.";
+  description = "Tab Stack: columns and tabs for Hyprland. New windows open as tabs, columns always fit the screen.";
   # must be the nixpkgs your Hyprland comes from: the tab bar plugin only loads into the exact build it was made for
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -13,8 +13,8 @@
         hash = "sha256-HhdP+SUxVpuQtMdiqDKcC/kIwEKeNfoTXIChUkQUo6Y=";
       };
       glassTabs = pkgs: pkgs.callPackage ./glass-tabs/package.nix { };
-      # the folder `require("colonnade")` loads; plugin = null → plain tab bar
-      folder = pkgs: { plugin ? null }: pkgs.runCommand "colonnade" { } ''
+      # the folder `require("tabstack")` loads; plugin = null → plain tab bar
+      folder = pkgs: { plugin ? null }: pkgs.runCommand "tabstack" { } ''
         mkdir -p $out && cp -r ${self}/*.lua ${self}/icons ${self}/glass-tabs $out/ && chmod -R u+w $out
         ln -s ${simpleIcons pkgs}/icons $out/icons/simple-icons
         ${pkgs.lib.optionalString (plugin != null) "ln -s ${plugin}/lib/glass-tabs.so $out/glass-tabs/glass-tabs.so"}
@@ -32,28 +32,28 @@
         hyprland = prev.hyprland.overrideAttrs (o: { patches = (o.patches or [ ]) ++ [ ./patches/hyprland-lua-layout-resize.patch ]; });
       };
 
-      # Home Manager: colonnade.enable → ~/.config/hypr/colonnade. Built from *your* pkgs, so the plugin matches your Hyprland
+      # Home Manager: tabstack.enable → ~/.config/hypr/tabstack. Built from *your* pkgs, so the plugin matches your Hyprland
       homeModules.default = { config, lib, pkgs, ... }: {
-        options.colonnade = {
-          enable = lib.mkEnableOption "Colonnade, columns and tabs for Hyprland";
+        options.tabstack = {
+          enable = lib.mkEnableOption "Tab Stack, columns and tabs for Hyprland";
           glassTabs = lib.mkEnableOption "the frosted tab bar with app logos (compiled plugin, tested on Hyprland 0.56.2)";
         };
-        config = lib.mkIf config.colonnade.enable {
-          xdg.configFile."hypr/colonnade".source = folder pkgs { plugin = if config.colonnade.glassTabs then glassTabs pkgs else null; };
+        config = lib.mkIf config.tabstack.enable {
+          xdg.configFile."hypr/tabstack".source = folder pkgs { plugin = if config.tabstack.glassTabs then glassTabs pkgs else null; };
         };
       };
 
       checks = each (pkgs: {
-        layout = pkgs.runCommand "colonnade-tests" { nativeBuildInputs = [ pkgs.lua5_5 ]; } ''
+        layout = pkgs.runCommand "tabstack-tests" { nativeBuildInputs = [ pkgs.lua5_5 ]; } ''
           cp -r ${self} src && chmod -R u+w src
           lua src/tests/layout_test.lua src && lua src/tests/drawers_test.lua src && touch $out
         '';
-        config = pkgs.runCommand "colonnade-verify-config" { nativeBuildInputs = [ pkgs.hyprland ]; } ''
+        config = pkgs.runCommand "tabstack-verify-config" { nativeBuildInputs = [ pkgs.hyprland ]; } ''
           export HOME=$PWD XDG_RUNTIME_DIR=$PWD; mkdir -p .config/hypr
-          ln -s ${self} .config/hypr/colonnade
+          ln -s ${self} .config/hypr/tabstack
           # on the stock config, and on an empty one: nothing may lean on what the stock config defines
           for base in ${pkgs.hyprland}/share/hypr/hyprland.lua /dev/null; do
-            { cat $base; echo 'require("colonnade").setup({ keys = "SUPER", drawers = true })'; } > .config/hypr/hyprland.lua
+            { cat $base; echo 'require("tabstack").setup({ keys = "SUPER", drawers = true })'; } > .config/hypr/hyprland.lua
             Hyprland --verify-config | tee log; grep -q "config ok" log
           done
           touch $out

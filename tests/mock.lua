@@ -87,7 +87,7 @@ hl.dsp = {
 
 local STATE = os.tmpname(); os.remove(STATE); STATE = STATE .. "-state"
 local outer = {} -- on_outer calls: "id dv dh"
-local colonnade = require("layout")(STATE, gaps and function() return gaps end, function(id, dv, dh) outer[#outer + 1] = string.format("%d %g %g", id, dv, dh) end)
+local tabstack = require("layout")(STATE, gaps and function() return gaps end, function(id, dv, dh) outer[#outer + 1] = string.format("%d %g %g", id, dv, dh) end)
 
 local nid = 0
 local function open(name)
@@ -119,7 +119,7 @@ local function resize(w, dx, dy, corner, at)
   cursor = at
   cont(w, dx, dy, corner)
 end
-local function move(w, dir) activate(w); colonnade.move(w, dir) end
+local function move(w, dir) activate(w); tabstack.move(w, dir) end
 
 -- layout as text: columns left→right, rows top→bottom, tabs joined with "+", widths in px
 local function show()
@@ -162,7 +162,7 @@ local function tab_open(name) -- tabs first: the new window joins the focused wi
 end
 local function reload() -- fresh Lua state, targets re-arrive one by one
   package.loaded.layout = nil
-  colonnade = require("layout")(STATE, gaps and function() return gaps end)
+  tabstack = require("layout")(STATE, gaps and function() return gaps end)
   local all = targets
   targets = {}
   for _, t in ipairs(all) do table.insert(targets, t); recalc() end
@@ -172,7 +172,7 @@ return {
   activate = activate, recalc = recalc, reload = reload, target_of = target_of, mk_target = mk_target,
   targets = function() return targets end, set_targets = function(t) targets = t end,
   cursor = function(x, y) cursor = { x = x, y = y } end,
-  leaving = function(w) colonnade.leaving(w) end,
+  leaving = function(w) tabstack.leaving(w) end,
   close = function(w) local _, i = target_of(w); wins[w.name] = nil; if i then table.remove(targets, i) end; recalc() end,
   close_tab = function(w) -- real 0.56: the event, then the next tab takes over focus and "maximised", then timers
     local g, fs = w.group, w.fullscreen
