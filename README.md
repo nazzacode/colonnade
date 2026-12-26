@@ -1,4 +1,4 @@
-# Tab Stack
+# Tabstack
 
 Columns and tabs for Hyprland: a new window opens as a tab, and the columns always fit the screen.
 
@@ -15,7 +15,7 @@ How it works, with diagrams: [docs/index.html](docs/index.html).
 Needs Hyprland 0.56 or later with a Lua config (`~/.config/hypr/hyprland.lua`). Nothing to compile.
 
 ```sh
-git clone https://github.com/nazzacode/tab-stack ~/.config/hypr/tabstack
+git clone https://github.com/nazzacode/tabstack ~/.config/hypr/tabstack
 echo 'require("tabstack").setup({ keys = "SUPER" })' >> ~/.config/hypr/hyprland.lua
 ```
 
@@ -68,7 +68,7 @@ This is a compiled plugin, a patched [hypr-glass-tabs](https://github.com/EwhenJ
 With Home Manager, built against your own Hyprland, logos included:
 
 ```nix
-inputs.tabstack.url = "github:nazzacode/tab-stack";
+inputs.tabstack.url = "github:nazzacode/tabstack";
 # in your home configuration
 imports = [ inputs.tabstack.homeModules.default ];
 tabstack = { enable = true; glassTabs = true; };

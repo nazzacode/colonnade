@@ -1,5 +1,5 @@
 {
-  description = "Tab Stack: columns and tabs for Hyprland. New windows open as tabs, columns always fit the screen.";
+  description = "Tabstack: columns and tabs for Hyprland. New windows open as tabs, columns always fit the screen.";
   # must be the nixpkgs your Hyprland comes from: the tab bar plugin only loads into the exact build it was made for
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -35,7 +35,7 @@
       # Home Manager: tabstack.enable → ~/.config/hypr/tabstack. Built from *your* pkgs, so the plugin matches your Hyprland
       homeModules.default = { config, lib, pkgs, ... }: {
         options.tabstack = {
-          enable = lib.mkEnableOption "Tab Stack, columns and tabs for Hyprland";
+          enable = lib.mkEnableOption "Tabstack, columns and tabs for Hyprland";
           glassTabs = lib.mkEnableOption "the frosted tab bar with app logos (compiled plugin, tested on Hyprland 0.56.2)";
         };
         config = lib.mkIf config.tabstack.enable {

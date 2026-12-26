@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tab Stack: how the layout works</title>
+<title>Tabstack: how the layout works</title>
 <style>
 :root{--bg:#fbfbfd;--fg:#262c3b;--dim:#677086;--line:#dfe3ec;--code:#eef1f6;--link:#2f5fc0}
 @media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#d7dcea;--dim:#929bb1;--line:#2b3140;--code:#1c2029;--link:#8db1f7}}
@@ -17,14 +17,14 @@ a{color:var(--link)}.scroll{overflow-x:auto}table{border-collapse:collapse;width
 th,td{text-align:left;vertical-align:top;padding:.55rem .8rem .55rem 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500}
 </style>
 <main>
-<h1>Tab Stack</h1>
+<h1>Tabstack</h1>
 <p class="lead">Columns and tabs for Hyprland. New windows open as tabs, and the columns always fit the screen.</p>
 <figure class="wide"><img src="img/desktop.jpg" alt="Two columns on a desktop; the left one holds two tabs with app logos"><figcaption>Two columns. The left one holds two tabs.</figcaption></figure>
 
 <h2>The idea</h2>
 <p>A tiling window manager usually makes room for a new window by splitting one you already have. Open a terminal for ten seconds and the page you were reading changes shape twice.</p>
 <p>Here a new window opens as a tab on the window you are in. Nothing else moves. When you want two things side by side, you move a tab out, and that is the only time the screen is divided.</p>
-<figure class="wide"><img src="img/idea.svg" alt="Four windows opened one after another: a splitting tiler ends with four small tiles, Tab Stack with four tabs in one tile"></figure>
+<figure class="wide"><img src="img/idea.svg" alt="Four windows opened one after another: a splitting tiler ends with four small tiles, Tabstack with four tabs in one tile"></figure>
 
 <h2>When a window opens</h2>
 <ol>
@@ -76,7 +76,7 @@ th,td{text-align:left;vertical-align:top;padding:.55rem .8rem .55rem 0;border-bo
 <ul>
 <li><a href="https://i3wm.org">i3</a>: tabbed containers, and moving windows between them with one key per direction.</li>
 <li><a href="https://github.com/paperwm/PaperWM">PaperWM</a>: opening a window should not resize the others, and columns as the unit.</li>
-<li><a href="https://github.com/YaLTeR/niri">niri</a>: columns with stacked windows, preset widths, and how it feels to use them. PaperWM and niri let the strip run off the screen; Tab Stack keeps it on screen and puts the overflow in tabs.</li>
+<li><a href="https://github.com/YaLTeR/niri">niri</a>: columns with stacked windows, preset widths, and how it feels to use them. PaperWM and niri let the strip run off the screen; Tabstack keeps it on screen and puts the overflow in tabs.</li>
 <li><a href="https://hyprland.org">Hyprland</a>: groups, and layouts written in Lua.</li>
 <li><a href="https://github.com/EwhenJoo/hypr-glass-tabs">hypr-glass-tabs</a> by EwhenJoo: the tab bar the plugin builds on.</li>
 </ul>

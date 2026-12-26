@@ -1,4 +1,4 @@
--- layout.lua · the Tab Stack tiling layout for Hyprland's Lua layout API ("lua:tabstack").
+-- layout.lua · the Tabstack tiling layout for Hyprland's Lua layout API ("lua:tabstack").
 --   local col = require("tabstack.layout")(state_dir, ws_gaps, on_outer)
 --   → registers the layout, returns { move = fn(window, dir), leaving = fn(window), ncols = fn(ws_id) }.
 -- Usually loaded through init.lua. tests/layout_test.lua runs it against a mock Hyprland.
